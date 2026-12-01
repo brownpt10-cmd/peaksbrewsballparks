@@ -25,10 +25,17 @@
   // Story text: escape, then allow **bold**, *italic*; a leading "> " makes a callout
   // [text](https://url) makes a link; a paragraph that is only ![alt](path) shows an inline image
   // A paragraph starting with "html:" is inserted as-is (trusted HTML, e.g. an embedded report)
+  // A paragraph "video:https://youtu.be/ID | optional caption" embeds a YouTube player
   const inline = s => esc(s).replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a class="text-link" href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/(^|[^\w/])\*(.+?)\*/g, "$1<em>$2</em>");
   const storyHtml = paras => paras.map(p => {
     if (p.startsWith("html:")) return p.slice(5); // trusted embedded HTML block (e.g., a report)
+    // "video:<YouTube link>" or "video:<link> | caption" → embedded player (privacy-enhanced) + Watch on YouTube fallback
+    const vid = p.match(/^video:\s*(\S+)(?:\s*\|\s*(.+))?$/);
+    if (vid) {
+      const id = (vid[1].match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/)([\w-]{11})/) || [])[1];
+      if (id) return `<figure class="story-video"><div class="story-video__frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(vid[2] || "YouTube video")}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><figcaption>${vid[2] ? inline(vid[2]) + " · " : ""}<a class="text-link" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">Watch on YouTube</a></figcaption></figure>`;
+    }
     const img = p.match(/^!\[(.*?)\]\(([^)\s]+)\)$/);
     if (img) return `<figure class="story-img"><img src="${esc(img[2])}" alt="${esc(img[1])}" loading="lazy"></figure>`;
     return /^>\s?/.test(p)
